@@ -199,19 +199,26 @@ def main(scr):
         curses.init_pair(i, color, -1)
 
     game = Game()
-    paused = False
+    paused_at = None
     last_fall = time.monotonic()
 
     while True:
         key = scr.getch()
         if key in (ord("q"), ord("Q")):
             break
+        now = time.monotonic()
         if game.over:
             if key in (ord("r"), ord("R")):
-                game, paused = Game(), False
+                game = Game()
+                paused_at = None
+                last_fall = now
         elif key in (ord("p"), ord("P")):
-            paused = not paused
-        elif not paused:
+            if paused_at is None:
+                paused_at = now
+            else:
+                last_fall += now - paused_at
+                paused_at = None
+        elif paused_at is None:
             if key == curses.KEY_LEFT:
                 game.move(-1, 0)
             elif key == curses.KEY_RIGHT:
@@ -221,17 +228,16 @@ def main(scr):
             elif key == curses.KEY_DOWN:
                 if game.move(0, 1):
                     game.score += 1
-                last_fall = time.monotonic()
+                last_fall = now
             elif key == ord(" "):
                 game.hard_drop()
-                last_fall = time.monotonic()
+                last_fall = now
 
-        now = time.monotonic()
-        if not paused and not game.over and now - last_fall >= game.fall_delay:
+        if paused_at is None and not game.over and now - last_fall >= game.fall_delay:
             game.tick()
             last_fall = now
 
-        draw(scr, game, paused)
+        draw(scr, game, paused_at is not None)
         time.sleep(0.016)
 
 

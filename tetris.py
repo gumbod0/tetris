@@ -123,10 +123,12 @@ class Game:
         self.lock()
 
     def lock(self):
-        for x, y in self.piece.blocks():
-            if y < 0:
-                self.over = True
-                return
+        blocks = self.piece.blocks()
+        if any(y < 0 for _, y in blocks):
+            self.over = True
+            return
+
+        for x, y in blocks:
             self.board[y][x] = self.piece.kind
         self.clear_lines()
         self.spawn()

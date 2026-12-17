@@ -230,7 +230,7 @@ def main(scr):
             elif key == curses.KEY_DOWN:
                 if game.move(0, 1):
                     game.score += 1
-                last_fall = now
+                    last_fall = now
             elif key == ord(" "):
                 game.hard_drop()
                 last_fall = now

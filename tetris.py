@@ -15,6 +15,11 @@ import random
 import time
 
 WIDTH, HEIGHT = 10, 20
+BOARD_X, BOARD_Y = 2, 1
+PANEL_X = BOARD_X + WIDTH * 2 + 5
+CONTROLS = "← → ↑ ↓  Space  P  Q"
+MIN_ROWS = BOARD_Y + HEIGHT + 1
+MIN_COLS = PANEL_X + len(CONTROLS)
 
 # Фигуры заданы набором клеток (x, y) в исходной ориентации.
 SHAPES = {
@@ -150,7 +155,7 @@ class Game:
 
 def draw(scr, game, paused):
     scr.erase()
-    ox, oy = 2, 1
+    ox, oy = BOARD_X, BOARD_Y
     # Рамка стакана
     for y in range(HEIGHT):
         scr.addstr(oy + y, ox, "|")
@@ -174,14 +179,14 @@ def draw(scr, game, paused):
             cell(x, y, game.piece.kind)
 
     # Панель справа
-    px = ox + WIDTH * 2 + 5
+    px = PANEL_X
     scr.addstr(oy, px, f"Счёт:   {game.score}")
     scr.addstr(oy + 1, px, f"Линии:  {game.lines}")
     scr.addstr(oy + 2, px, f"Уровень: {game.level}")
     scr.addstr(oy + 4, px, "Следующая:")
     for cx, cy in SHAPES[game.next_kind]:
         scr.addstr(oy + 5 + cy, px + cx * 2, "[]", curses.color_pair(COLORS[game.next_kind]))
-    scr.addstr(oy + 9, px, "← → ↑ ↓  Space  P  Q")
+    scr.addstr(oy + 9, px, CONTROLS)
     if paused:
         scr.addstr(oy + HEIGHT // 2, ox + 6, " ПАУЗА ", curses.A_REVERSE)
     if game.over:
@@ -202,6 +207,7 @@ def main(scr):
 
     game = Game()
     paused_at = None
+    small_window_since = None
     last_fall = time.monotonic()
 
     while True:
@@ -209,6 +215,23 @@ def main(scr):
         if key in (ord("q"), ord("Q")):
             break
         now = time.monotonic()
+        rows, cols = scr.getmaxyx()
+        if rows < MIN_ROWS or cols < MIN_COLS:
+            if small_window_since is None:
+                small_window_since = now
+            scr.erase()
+            if cols > 1:
+                scr.addnstr(0, 0, f"Resize to {MIN_COLS}x{MIN_ROWS} or larger", cols - 1)
+            scr.refresh()
+            time.sleep(0.016)
+            continue
+
+        if small_window_since is not None:
+            # При ручной паузе это время уже учтётся при её снятии.
+            if paused_at is None:
+                last_fall += now - small_window_since
+            small_window_since = None
+
         if game.over:
             if key in (ord("r"), ord("R")):
                 game = Game()

@@ -31,7 +31,6 @@ SHAPES = {
     "J": [(0, 0), (0, 1), (1, 1), (2, 1)],
     "L": [(2, 0), (0, 1), (1, 1), (2, 1)],
 }
-COLORS = {name: i + 1 for i, name in enumerate(SHAPES)}
 LINE_SCORES = {1: 100, 2: 300, 3: 500, 4: 800}
 
 
@@ -153,7 +152,31 @@ class Game:
         return dy
 
 
-def draw(scr, game, paused):
+def piece_attributes():
+    if not curses.has_colors():
+        return dict.fromkeys(SHAPES, curses.A_NORMAL)
+
+    curses.start_color()
+    palette = [curses.COLOR_CYAN, curses.COLOR_YELLOW, curses.COLOR_MAGENTA,
+               curses.COLOR_GREEN, curses.COLOR_RED, curses.COLOR_BLUE, curses.COLOR_WHITE]
+    if curses.COLORS <= max(palette) or curses.COLOR_PAIRS <= len(palette):
+        return dict.fromkeys(SHAPES, curses.A_NORMAL)
+
+    background = curses.COLOR_BLACK
+    try:
+        curses.use_default_colors()
+        background = -1
+    except curses.error:
+        pass
+
+    attributes = {}
+    for pair, (kind, color) in enumerate(zip(SHAPES, palette), start=1):
+        curses.init_pair(pair, color, background)
+        attributes[kind] = curses.color_pair(pair)
+    return attributes
+
+
+def draw(scr, game, paused, attributes):
     scr.erase()
     ox, oy = BOARD_X, BOARD_Y
     # Рамка стакана
@@ -164,7 +187,7 @@ def draw(scr, game, paused):
 
     def cell(x, y, kind, ch="[]"):
         if 0 <= y < HEIGHT:
-            scr.addstr(oy + y, ox + 1 + x * 2, ch, curses.color_pair(COLORS[kind]))
+            scr.addstr(oy + y, ox + 1 + x * 2, ch, attributes[kind])
 
     for y, row in enumerate(game.board):
         for x, kind in enumerate(row):
@@ -185,7 +208,7 @@ def draw(scr, game, paused):
     scr.addstr(oy + 2, px, f"Уровень: {game.level}")
     scr.addstr(oy + 4, px, "Следующая:")
     for cx, cy in SHAPES[game.next_kind]:
-        scr.addstr(oy + 5 + cy, px + cx * 2, "[]", curses.color_pair(COLORS[game.next_kind]))
+        scr.addstr(oy + 5 + cy, px + cx * 2, "[]", attributes[game.next_kind])
     scr.addstr(oy + 9, px, CONTROLS)
     if paused:
         scr.addstr(oy + HEIGHT // 2, ox + 6, " ПАУЗА ", curses.A_REVERSE)
@@ -198,12 +221,7 @@ def draw(scr, game, paused):
 def main(scr):
     curses.curs_set(0)
     scr.nodelay(True)
-    curses.start_color()
-    curses.use_default_colors()
-    palette = [curses.COLOR_CYAN, curses.COLOR_YELLOW, curses.COLOR_MAGENTA,
-               curses.COLOR_GREEN, curses.COLOR_RED, curses.COLOR_BLUE, curses.COLOR_WHITE]
-    for i, color in enumerate(palette, start=1):
-        curses.init_pair(i, color, -1)
+    attributes = piece_attributes()
 
     game = Game()
     paused_at = None
@@ -262,7 +280,7 @@ def main(scr):
             game.tick()
             last_fall = now
 
-        draw(scr, game, paused_at is not None)
+        draw(scr, game, paused_at is not None, attributes)
         time.sleep(0.016)
 
 

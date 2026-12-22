@@ -219,7 +219,11 @@ def draw(scr, game, paused, attributes):
 
 
 def main(scr):
-    curses.curs_set(0)
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        # Некоторые терминалы не позволяют скрыть курсор.
+        pass
     scr.nodelay(True)
     attributes = piece_attributes()
 
